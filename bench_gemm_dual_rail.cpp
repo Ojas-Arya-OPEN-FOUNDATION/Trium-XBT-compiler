@@ -8,7 +8,8 @@
  *   3. Dual-Rail Harley-Seal 3:2 CSA (1x1, Kernel-Only & End-to-End): 64-bit CSA / AVX2 256-bit CSA
  *   4. INT8 SIMD Register-Tiled: 4x4 (ARM64 NEON vdotq_s32) / 2x4 (x86_64 AVX2 vpmaddubsw)
  *   5. Dual-Rail Register-Tiled: 4x4 (ARM64 NEON vcntq_u8) / 2x4 (x86_64 AVX2 vpshufb)
- *   6. Dual-Rail Harley-Seal Register-Tiled (x86_64 AVX2 2x4 / ARM64 NEON 4x4 fallback)
+ *   6. Optional AVX-512 Suite (when compiled with AVX512F/BW/VPOPCNTDQ + VNNI):
+ *      vpdpbusd INT8 vs vpopcntq + vpternlogq Dual-Rail (1x1 and 4x4 ZMM tiled) + 64-bit mask packer
  *
  * Evaluates both M=256, K=512, N=256 and wider K (M=256, K=4096, N=256) on T x T inputs {-1, 0, +1}.
  */
@@ -43,9 +44,27 @@
 #  else
 #    define DR_HAVE_AVX2 0
 #  endif
+#  if DR_HAVE_AVX2 && defined(__AVX512F__) && defined(__AVX512BW__)
+#    define DR_HAVE_AVX512_BW 1
+#  else
+#    define DR_HAVE_AVX512_BW 0
+#  endif
+#  if DR_HAVE_AVX512_BW && defined(__AVX512VPOPCNTDQ__)
+#    define DR_HAVE_AVX512_POPCNT 1
+#  else
+#    define DR_HAVE_AVX512_POPCNT 0
+#  endif
+#  if DR_HAVE_AVX512_BW && defined(__AVX512VNNI__)
+#    define DR_HAVE_AVX512_VNNI 1
+#  else
+#    define DR_HAVE_AVX512_VNNI 0
+#  endif
 #else
 #  define DR_ARCH_X64 0
 #  define DR_HAVE_AVX2 0
+#  define DR_HAVE_AVX512_BW 0
+#  define DR_HAVE_AVX512_POPCNT 0
+#  define DR_HAVE_AVX512_VNNI 0
 #endif
 
 #if defined(_MSC_VER) && !defined(__clang__)
@@ -200,6 +219,26 @@ static void pack_matrix_scalar(const int8_t* __restrict src,
         }
     }
 }
+
+#if DR_HAVE_AVX512_POPCNT
+static void pack_matrix_avx512(const int8_t* __restrict src,
+                               DualRailMatrix& dst,
+                               size_t rows, size_t K) noexcept {
+    const size_t words = K / 64;
+    const __m512i vp1 = _mm512_set1_epi8(1);
+    const __m512i vn1 = _mm512_set1_epi8(-1);
+    for (size_t r = 0; r < rows; ++r) {
+        const int8_t* row_src = &src[r * K];
+        uint64_t* dstP = dst.rowP(r);
+        uint64_t* dstN = dst.rowN(r);
+        for (size_t w = 0; w < words; ++w) {
+            const __m512i v = _mm512_loadu_si512(row_src + w * 64);
+            dstP[w] = static_cast<uint64_t>(_mm512_cmpeq_epi8_mask(v, vp1));
+            dstN[w] = static_cast<uint64_t>(_mm512_cmpeq_epi8_mask(v, vn1));
+        }
+    }
+}
+#endif
 
 // ==============================================================================
 // 2. Shared SIMD Math Helpers
@@ -781,7 +820,206 @@ static void gemm_dual_rail_popcnt_tiled(const DualRailMatrix& A,
 }
 
 // ==============================================================================
-// 5. Timing & Verification Harness
+// 5. Optional AVX-512 Suite (VPOPCNTDQ + VPTERNLOGQ vs AVX512-VNNI / BW)
+// ==============================================================================
+
+#if DR_HAVE_AVX512_POPCNT
+static inline int64_t avx512_hsum_epi64(__m512i v) noexcept {
+    const __m256i lo = _mm512_castsi512_si256(v);
+    const __m256i hi = _mm512_extracti64x4_epi64(v, 1);
+    return avx2_hsum_epi64(_mm256_add_epi64(lo, hi));
+}
+
+static inline int32_t avx512_hsum_epi32(__m512i v) noexcept {
+    const __m256i lo = _mm512_castsi512_si256(v);
+    const __m256i hi = _mm512_extracti64x4_epi64(v, 1);
+    return avx2_hsum_epi32(_mm256_add_epi32(lo, hi));
+}
+
+static inline __m512i avx512_int8_acc(__m512i acc, __m512i abs_a,
+                                      __mmask64 neg_mask, __m512i vb,
+                                      __m512i zero, __m512i ones16) noexcept {
+    const __m512i sb = _mm512_mask_sub_epi8(vb, neg_mask, zero, vb);
+#if DR_HAVE_AVX512_VNNI
+    (void)ones16;
+    return _mm512_dpbusd_epi32(acc, abs_a, sb);
+#else
+    return _mm512_add_epi32(acc, _mm512_madd_epi16(_mm512_maddubs_epi16(abs_a, sb), ones16));
+#endif
+}
+
+static inline __m512i avx512_dual_rail_step(__m512i aP, __m512i aN,
+                                            __m512i bP, __m512i bN) noexcept {
+    // imm8 = 0xF8 computes (src1 | (src2 & src3)), merging AND + OR into one vpternlogq.
+    const __m512i pos = _mm512_ternarylogic_epi64(_mm512_and_si512(aP, bP), aN, bN, 0xF8);
+    const __m512i neg = _mm512_ternarylogic_epi64(_mm512_and_si512(aP, bN), aN, bP, 0xF8);
+    return _mm512_sub_epi64(_mm512_popcnt_epi64(pos), _mm512_popcnt_epi64(neg));
+}
+
+static void gemm_int8_avx512_1x1(const int8_t* __restrict A,
+                                 const int8_t* __restrict BT,
+                                 int32_t* __restrict C,
+                                 size_t M, size_t K, size_t N) noexcept {
+    const __m512i zero = _mm512_setzero_si512();
+    const __m512i ones16 = _mm512_set1_epi16(1);
+    for (size_t i = 0; i < M; ++i) {
+        const int8_t* a_ptr = &A[i * K];
+        for (size_t j = 0; j < N; ++j) {
+            const int8_t* b_ptr = &BT[j * K];
+            __m512i acc = _mm512_setzero_si512();
+            size_t k = 0;
+            for (; k + 64 <= K; k += 64) {
+                const __m512i va = _mm512_loadu_si512(a_ptr + k);
+                const __m512i vb = _mm512_loadu_si512(b_ptr + k);
+                acc = avx512_int8_acc(acc, _mm512_abs_epi8(va),
+                                      _mm512_movepi8_mask(va), vb, zero, ones16);
+            }
+            int32_t sum = avx512_hsum_epi32(acc);
+            for (; k < K; ++k) sum += static_cast<int32_t>(a_ptr[k]) * b_ptr[k];
+            C[i * N + j] = sum;
+        }
+    }
+}
+
+static void gemm_dual_rail_avx512_1x1(const DualRailMatrix& A,
+                                      const DualRailMatrix& BT,
+                                      int64_t* __restrict C,
+                                      size_t M, size_t N) noexcept {
+    const size_t words = A.words_per_row;
+    for (size_t i = 0; i < M; ++i) {
+        const uint64_t* aP = A.rowP(i);
+        const uint64_t* aN = A.rowN(i);
+        for (size_t j = 0; j < N; ++j) {
+            const uint64_t* bP = BT.rowP(j);
+            const uint64_t* bN = BT.rowN(j);
+            __m512i acc = _mm512_setzero_si512();
+            size_t w = 0;
+            for (; w + 8 <= words; w += 8) {
+                const __m512i vaP = _mm512_loadu_si512(aP + w);
+                const __m512i vaN = _mm512_loadu_si512(aN + w);
+                const __m512i vbP = _mm512_loadu_si512(bP + w);
+                const __m512i vbN = _mm512_loadu_si512(bN + w);
+                acc = _mm512_add_epi64(acc, avx512_dual_rail_step(vaP, vaN, vbP, vbN));
+            }
+            int64_t sum = avx512_hsum_epi64(acc);
+            for (; w < words; ++w) sum += dual_rail_word_dot(aP[w], aN[w], bP[w], bN[w]);
+            C[i * N + j] = sum;
+        }
+    }
+}
+
+static void gemm_int8_avx512_tiled(const int8_t* __restrict A,
+                                   const int8_t* __restrict BT,
+                                   int32_t* __restrict C,
+                                   size_t M, size_t K, size_t N) noexcept {
+    const __m512i zero = _mm512_setzero_si512();
+    const __m512i ones16 = _mm512_set1_epi16(1);
+    size_t i = 0;
+    for (; i + 4 <= M; i += 4) {
+        const int8_t* a_rows[4] = {
+            &A[(i + 0) * K], &A[(i + 1) * K], &A[(i + 2) * K], &A[(i + 3) * K]
+        };
+        size_t j = 0;
+        for (; j + 4 <= N; j += 4) {
+            const int8_t* b_cols[4] = {
+                &BT[(j + 0) * K], &BT[(j + 1) * K], &BT[(j + 2) * K], &BT[(j + 3) * K]
+            };
+            __m512i acc[4][4];
+            for (int r = 0; r < 4; ++r)
+                for (int c = 0; c < 4; ++c)
+                    acc[r][c] = _mm512_setzero_si512();
+
+            size_t k = 0;
+            for (; k + 64 <= K; k += 64) {
+                __m512i abs_a[4];
+                __mmask64 neg_a[4];
+                for (int r = 0; r < 4; ++r) {
+                    const __m512i va = _mm512_loadu_si512(a_rows[r] + k);
+                    abs_a[r] = _mm512_abs_epi8(va);
+                    neg_a[r] = _mm512_movepi8_mask(va);
+                }
+                for (int c = 0; c < 4; ++c) {
+                    const __m512i vb = _mm512_loadu_si512(b_cols[c] + k);
+                    for (int r = 0; r < 4; ++r) {
+                        acc[r][c] = avx512_int8_acc(acc[r][c], abs_a[r], neg_a[r], vb, zero, ones16);
+                    }
+                }
+            }
+
+            int32_t tail[4][4] = {};
+            for (; k < K; ++k) {
+                for (int r = 0; r < 4; ++r)
+                    for (int c = 0; c < 4; ++c)
+                        tail[r][c] += static_cast<int32_t>(a_rows[r][k]) * b_cols[c][k];
+            }
+            for (int r = 0; r < 4; ++r)
+                for (int c = 0; c < 4; ++c)
+                    C[(i + r) * N + (j + c)] = avx512_hsum_epi32(acc[r][c]) + tail[r][c];
+        }
+        for (; j < N; ++j)
+            for (int r = 0; r < 4; ++r)
+                gemm_int8_avx512_1x1(a_rows[r], &BT[j * K], &C[(i + r) * N + j], 1, K, 1);
+    }
+    if (i < M) gemm_int8_avx512_1x1(&A[i * K], BT, &C[i * N], M - i, K, N);
+}
+
+static void gemm_dual_rail_avx512_tiled(const DualRailMatrix& A,
+                                        const DualRailMatrix& BT,
+                                        int64_t* __restrict C,
+                                        size_t M, size_t N) noexcept {
+    const size_t words = A.words_per_row;
+    size_t i = 0;
+    for (; i + 4 <= M; i += 4) {
+        const uint64_t* aP[4] = {A.rowP(i), A.rowP(i + 1), A.rowP(i + 2), A.rowP(i + 3)};
+        const uint64_t* aN[4] = {A.rowN(i), A.rowN(i + 1), A.rowN(i + 2), A.rowN(i + 3)};
+        size_t j = 0;
+        for (; j + 4 <= N; j += 4) {
+            const uint64_t* bP[4] = {BT.rowP(j), BT.rowP(j + 1), BT.rowP(j + 2), BT.rowP(j + 3)};
+            const uint64_t* bN[4] = {BT.rowN(j), BT.rowN(j + 1), BT.rowN(j + 2), BT.rowN(j + 3)};
+            __m512i acc[4][4];
+            for (int r = 0; r < 4; ++r)
+                for (int c = 0; c < 4; ++c)
+                    acc[r][c] = _mm512_setzero_si512();
+
+            size_t w = 0;
+            for (; w + 8 <= words; w += 8) {
+                __m512i vaP[4], vaN[4];
+                for (int r = 0; r < 4; ++r) {
+                    vaP[r] = _mm512_loadu_si512(aP[r] + w);
+                    vaN[r] = _mm512_loadu_si512(aN[r] + w);
+                }
+                for (int c = 0; c < 4; ++c) {
+                    const __m512i vbP = _mm512_loadu_si512(bP[c] + w);
+                    const __m512i vbN = _mm512_loadu_si512(bN[c] + w);
+                    for (int r = 0; r < 4; ++r) {
+                        acc[r][c] = _mm512_add_epi64(
+                            acc[r][c], avx512_dual_rail_step(vaP[r], vaN[r], vbP, vbN));
+                    }
+                }
+            }
+
+            int64_t tail[4][4] = {};
+            for (; w < words; ++w)
+                for (int r = 0; r < 4; ++r)
+                    for (int c = 0; c < 4; ++c)
+                        tail[r][c] += dual_rail_word_dot(aP[r][w], aN[r][w], bP[c][w], bN[c][w]);
+
+            for (int r = 0; r < 4; ++r)
+                for (int c = 0; c < 4; ++c)
+                    C[(i + r) * N + (j + c)] = avx512_hsum_epi64(acc[r][c]) + tail[r][c];
+        }
+        for (; j < N; ++j)
+            for (int r = 0; r < 4; ++r)
+                C[(i + r) * N + j] = dual_rail_row_dot(aP[r], aN[r], BT.rowP(j), BT.rowN(j), words);
+    }
+    for (; i < M; ++i)
+        for (size_t j = 0; j < N; ++j)
+            C[i * N + j] = dual_rail_row_dot(A.rowP(i), A.rowN(i), BT.rowP(j), BT.rowN(j), words);
+}
+#endif
+
+// ==============================================================================
+// 6. Timing & Verification Harness
 // ==============================================================================
 
 template <typename Fn>
@@ -809,7 +1047,13 @@ static void print_environment() {
 #  endif
 #elif DR_ARCH_X64
     const char* arch = "x86_64";
-#  if DR_HAVE_AVX2
+#  if DR_HAVE_AVX512_POPCNT
+#    if DR_HAVE_AVX512_VNNI
+    const char* simd = "AVX2 (vpmaddubsw/vpshufb) + AVX-512 (vpdpbusd + vpopcntq + vpternlogq)";
+#    else
+    const char* simd = "AVX2 (vpmaddubsw/vpshufb) + AVX-512 (bw + vpopcntq + vpternlogq)";
+#    endif
+#  elif DR_HAVE_AVX2
     const char* simd = "AVX2 (vpmaddubsw + vpshufb + movemask)";
 #  else
     const char* simd = "WARNING: Scalar fallback (compile with -march=native / -mavx2 or /arch:AVX2!)";
@@ -853,10 +1097,26 @@ static int run_suite(size_t M, size_t K, size_t N, size_t warmup, size_t iters) 
         return 1;
     }
 
+#if DR_HAVE_AVX512_POPCNT
+    DualRailMatrix A_dr_512, BT_dr_512;
+    A_dr_512.resize(M, K / 64);
+    BT_dr_512.resize(N, K / 64);
+    pack_matrix_avx512(A_i8.data(), A_dr_512, M, K);
+    pack_matrix_avx512(BT_i8.data(), BT_dr_512, N, K);
+    if (A_dr_512.P != A_scalar.P || A_dr_512.N != A_scalar.N) {
+        std::cerr << "[FAIL] AVX-512 64-bit mask packer mismatch vs scalar packer at K=" << K << "\n";
+        return 1;
+    }
+#endif
+
     std::vector<int32_t> C_i8_1x1(M * N, 0), C_i8_tiled(M * N, 0);
     std::vector<int64_t> C_pop_1x1(M * N, 0), C_hs_1x1(M * N, 0), C_pop_tiled(M * N, 0);
 #if DR_ARCH_ARM64
     std::vector<int64_t> C_neon128_1x1(M * N, 0);
+#endif
+#if DR_HAVE_AVX512_POPCNT
+    std::vector<int32_t> C_i8_512_1x1(M * N, 0), C_i8_512_tiled(M * N, 0);
+    std::vector<int64_t> C_pop_512_1x1(M * N, 0), C_pop_512_tiled(M * N, 0);
 #endif
 
     gemm_int8_1x1(A_i8.data(), BT_i8.data(), C_i8_1x1.data(), M, K, N);
@@ -867,6 +1127,12 @@ static int run_suite(size_t M, size_t K, size_t N, size_t warmup, size_t iters) 
     gemm_dual_rail_harley_seal_1x1(A_dr, BT_dr, C_hs_1x1.data(), M, N);
     gemm_int8_tiled(A_i8.data(), BT_i8.data(), C_i8_tiled.data(), M, K, N);
     gemm_dual_rail_popcnt_tiled(A_dr, BT_dr, C_pop_tiled.data(), M, N);
+#if DR_HAVE_AVX512_POPCNT
+    gemm_int8_avx512_1x1(A_i8.data(), BT_i8.data(), C_i8_512_1x1.data(), M, K, N);
+    gemm_dual_rail_avx512_1x1(A_dr_512, BT_dr_512, C_pop_512_1x1.data(), M, N);
+    gemm_int8_avx512_tiled(A_i8.data(), BT_i8.data(), C_i8_512_tiled.data(), M, K, N);
+    gemm_dual_rail_avx512_tiled(A_dr_512, BT_dr_512, C_pop_512_tiled.data(), M, N);
+#endif
 
     for (size_t idx = 0; idx < M * N; ++idx) {
         if (C_i8_1x1[idx] != C_pop_1x1[idx] ||
@@ -875,6 +1141,12 @@ static int run_suite(size_t M, size_t K, size_t N, size_t warmup, size_t iters) 
             C_i8_1x1[idx] != C_pop_tiled[idx]
 #if DR_ARCH_ARM64
             || C_i8_1x1[idx] != C_neon128_1x1[idx]
+#endif
+#if DR_HAVE_AVX512_POPCNT
+            || C_i8_1x1[idx] != C_i8_512_1x1[idx]
+            || C_i8_1x1[idx] != C_pop_512_1x1[idx]
+            || C_i8_1x1[idx] != C_i8_512_tiled[idx]
+            || C_i8_1x1[idx] != C_pop_512_tiled[idx]
 #endif
         ) {
             std::cerr << "[FAIL] Mismatch at K=" << K << " idx=" << idx
@@ -936,6 +1208,34 @@ static int run_suite(size_t M, size_t K, size_t N, size_t warmup, size_t iters) 
         gemm_dual_rail_popcnt_tiled(A_dr, BT_dr, C_pop_tiled.data(), M, N);
         clobberMemory(C_pop_tiled.data());
     });
+#if DR_HAVE_AVX512_POPCNT
+    const double ms_i8_512_1x1 = bench_median_ms(warmup, iters, [&]() {
+        gemm_int8_avx512_1x1(A_i8.data(), BT_i8.data(), C_i8_512_1x1.data(), M, K, N);
+        clobberMemory(C_i8_512_1x1.data());
+    });
+    const double ms_pop_512_1x1_k = bench_median_ms(warmup, iters, [&]() {
+        gemm_dual_rail_avx512_1x1(A_dr_512, BT_dr_512, C_pop_512_1x1.data(), M, N);
+        clobberMemory(C_pop_512_1x1.data());
+    });
+    const double ms_pop_512_1x1_e2e = bench_median_ms(warmup, iters, [&]() {
+        pack_matrix_avx512(A_i8.data(), A_dr_512, M, K);
+        gemm_dual_rail_avx512_1x1(A_dr_512, BT_dr_512, C_pop_512_1x1.data(), M, N);
+        clobberMemory(C_pop_512_1x1.data());
+    });
+    const double ms_i8_512_tiled = bench_median_ms(warmup, iters, [&]() {
+        gemm_int8_avx512_tiled(A_i8.data(), BT_i8.data(), C_i8_512_tiled.data(), M, K, N);
+        clobberMemory(C_i8_512_tiled.data());
+    });
+    const double ms_pop_512_tiled_k = bench_median_ms(warmup, iters, [&]() {
+        gemm_dual_rail_avx512_tiled(A_dr_512, BT_dr_512, C_pop_512_tiled.data(), M, N);
+        clobberMemory(C_pop_512_tiled.data());
+    });
+    const double ms_pop_512_tiled_e2e = bench_median_ms(warmup, iters, [&]() {
+        pack_matrix_avx512(A_i8.data(), A_dr_512, M, K);
+        gemm_dual_rail_avx512_tiled(A_dr_512, BT_dr_512, C_pop_512_tiled.data(), M, N);
+        clobberMemory(C_pop_512_tiled.data());
+    });
+#endif
 
     auto print_row = [&](const std::string& name, double ms, double baseline_ms) {
         const double gops = (total_ops / (ms / 1000.0)) / 1e9;
@@ -974,6 +1274,20 @@ static int run_suite(size_t M, size_t K, size_t N, size_t warmup, size_t iters) 
     print_row(std::string("6. INT8 SIMD Tiled (") + tile_label + " Baseline)", ms_i8_tiled, ms_i8_tiled);
     print_row(std::string("7. Dual-Rail Tiled (") + tile_label + ", Kernel)", ms_pop_tiled_k, ms_i8_tiled);
     print_row(std::string("8. Dual-Rail Tiled (") + tile_label + ", End-to-End)", ms_pop_tiled_e2e, ms_i8_tiled);
+#endif
+#if DR_HAVE_AVX512_POPCNT
+#  if DR_HAVE_AVX512_VNNI
+    const char* i8_512_label = "vpdpbusd";
+#  else
+    const char* i8_512_label = "AVX512BW";
+#  endif
+    std::cout << "--- AVX-512 Comparison (" << i8_512_label << " vs vpopcntq + vpternlogq) ---\n";
+    print_row(std::string("9.  INT8 AVX-512 1x1 (") + i8_512_label + " Baseline)", ms_i8_512_1x1, ms_i8_512_1x1);
+    print_row("10. Dual-Rail AVX-512 1x1 (Kernel-Only)", ms_pop_512_1x1_k, ms_i8_512_1x1);
+    print_row("11. Dual-Rail AVX-512 1x1 (End-to-End 512b)", ms_pop_512_1x1_e2e, ms_i8_512_1x1);
+    print_row(std::string("12. INT8 AVX-512 Tiled (4x4 ZMM ") + i8_512_label + ")", ms_i8_512_tiled, ms_i8_512_tiled);
+    print_row("13. Dual-Rail AVX-512 Tiled (4x4 ZMM, Kern)", ms_pop_512_tiled_k, ms_i8_512_tiled);
+    print_row("14. Dual-Rail AVX-512 Tiled (4x4 ZMM, E2E)", ms_pop_512_tiled_e2e, ms_i8_512_tiled);
 #endif
     std::cout << "\n";
     return 0;
