@@ -19,6 +19,21 @@ def quote(path):
     return '"'+str(path).replace('\\','/')+'"'
 
 
+def extract_stat(log):
+    """Read stat -json from stdout; old Yosys tee treats filename quotes literally."""
+    reports=[]
+    for match in re.finditer(r'^\s*\{',log,re.M):
+        try:
+            obj,_=json.JSONDecoder().raw_decode(log[match.start():].lstrip())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj,dict) and 'modules' in obj:
+            reports.append(obj)
+    if len(reports)!=1:
+        raise ValueError('expected exactly one Yosys JSON statistics report')
+    return reports[0]
+
+
 def parse_stat(path,top):
     obj=json.loads(Path(path).read_text())
     mod=obj['modules'].get('\\'+top,obj['modules'].get(top))
@@ -48,7 +63,7 @@ def synth(args,env):
             if backend=='cmos2':
                 script+=f'synth -top {top} -flatten -noabc\nabc -g cmos2\nopt_clean\n'
             else:script+=f'synth_xilinx -top {top} -family xc7 -flatten -noiopad\n'
-            script+=f'check -assert\ntee -o {quote(stats)} stat -json\n'
+            script+='check -assert\nstat -json\n'
             if backend=='cmos2':script+='ltp -noff\n'
             script_path=stem.with_suffix('.ys');script_path.write_text(script)
             command=[exe,'-T','-s',script_path]
@@ -57,6 +72,7 @@ def synth(args,env):
                    'seconds':seconds,'returncode':code,'log':str(stem.with_suffix('.log'))}
             if code==0:
                 try:
+                    stats.write_text(json.dumps(extract_stat(data),indent=2),encoding='utf-8')
                     entry.update(parse_stat(stats,top))
                     if backend=='cmos2':
                         entry['sequential_cells']=sum(n for c,n in entry['cell_types'].items() if c.startswith(('$_DFF','$_SDFF','$_DLATCH')))

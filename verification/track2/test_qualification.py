@@ -5,11 +5,21 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
-from .qualification import parse_stat,decode_packet,fpga,asic,board
+from .qualification import parse_stat,extract_stat,decode_packet,fpga,asic,board
 from .cpu_reference import rails,LIMIT
 
 
 class QualificationTests(unittest.TestCase):
+    def test_stats_from_yosys_output(self):
+        obj={'creator':'Yosys 0.33','modules':{'\\dut':{
+            'num_cells':2,'num_cells_by_type':{'LUT6':2}}}}
+        report=json.dumps(obj,indent=2)
+        self.assertEqual(extract_stat('Checking module dut...\n'+report+'\nLongest topological path: length=5'),obj)
+
+    def test_stats_output_reject_missing_malformed_or_ambiguous(self):
+        for log in ('no statistics','{broken JSON}', '{"modules":{}}\n{"modules":{}}'):
+            with self.assertRaises(ValueError):extract_stat(log)
+
     def test_stats_reject_missing_or_empty(self):
         for obj in ({},{'modules':{}},{'modules':{'\\dut':{'num_cells':0,'num_cells_by_type':{}}}},
                     {'modules':{'\\dut':{'num_cells':3,'num_cells_by_type':{'LUT6':2}}}}):
