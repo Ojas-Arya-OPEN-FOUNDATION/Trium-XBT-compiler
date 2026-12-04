@@ -1,0 +1,842 @@
+{
+  "classification": "RTL, scoped formal and synthesis; external qualification separate",
+  "provenance": {
+    "timestamp_utc": "2026-12-03T17:45:50.468169+00:00",
+    "commit": "09bf1864fe62f5fb563a8128f9a48c73952ba167",
+    "dirty": true,
+    "source_sha256": {
+      "hw\\arty_a7_100mhz.xdc": "c811733cec5fcf323df4fe919cc9300c4b8912e82f7346c2a0be31f8dffbb1d7",
+      "hw\\cmos2_map.v": "157cc81bf14cd2def25acae5747421de7cc2ea057e678f5c5a728a1745cdd38f",
+      "hw\\fpga_arty_a7_top.sv": "38663a454c37f6150fdcf888f7190f3c323a2219fd8b40962995f2ba616774db",
+      "hw\\riscv_xbt_extension.sv": "21cac5ea82ae0182a95bf1816bc25487be28777f372da15e554bc3eea707e3b7",
+      "hw\\synth_xbt_abc.ys": "c54b0d30a445758f7722a7f796b32f030c77c65579c1115d982abf41c53b1ee4",
+      "hw\\synth_xbt_fpga_xilinx.ys": "7a4b00a013a106c6dbddbe92ece72d7c5b65d63581865b4f3d3f22726c6ea9e2",
+      "hw\\synth_xbt_yosys.ys": "20df40dcbb040d2228664d6178e7a4e3110fc369701e585acaed6b4f2794fcf3",
+      "hw\\tb_riscv_xbt_alu.sv": "91afaca83e5e112b34ab4e7f52818ef08a349f5079c747539e951111ce3f3088",
+      "hw\\tb_trium_cpu_core.sv": "c437ce968e9382a47d2db5f56e444bf45714918d7512f1b13da11577ac4abd1c",
+      "hw\\track2_fpga.tcl": "3a3cfe8f17fa40f00890cf32258def95505f39518f7bfe65143d265888ad1973",
+      "hw\\trium_cpu_core.sv": "bceba9394caae6c5adb8cb6761d2b88ba91c6b18c5bf60f26f37d5fed5765011",
+      "hw\\xbt_alu_model.hpp": "2d6d83dd462966a0102bada9ba71b3d3a363faa059833f06d6197b9e68d9e3aa",
+      "hw\\xbt_dot_stream.sv": "e54cb22d699f3ff3e3a82680b8021b523e0fef83dd40b7f6d7a666e20e9c34bf",
+      "hw\\xbt_mmio.sv": "1a44667f65bbb07016046e5409ef16426fb53cc1a5554e3ea29df4aa683b96a8",
+      "hw\\xbt_projection_engine.sv": "4235cb9f1f3e32187ef6f8dcc3dcbe8beeff37636c4ef4b592e132aecf12ee86",
+      "hw\\xbt_uart_tx.sv": "eb9d7f261f7dc228c01393413d873d9a661baea9442bea3784651482adb47978",
+      "hw\\xbt_wishbone.sv": "0722c37d25114d21b5500e694e354527bbff990482b3a280a65e67a14a4a30b2",
+      "verification\\track2\\__init__.py": "37c2ceb46eb05c64f0c8e468d3b6cda6954fb42baf51458b719a5599757a5ef3",
+      "verification\\track2\\cpu_reference.py": "b037917edcdbb4c48230cd7f429de187f103607f506a181a2935601094ccb394",
+      "verification\\track2\\formal.sv": "3e10af06c36e27e9bb48053a4cd74b641767169b65f531ea8b46a11d89d1b7b4",
+      "verification\\track2\\integration_tests.py": "a954153355675119fad9d60df13dd1b6c52caff2b1167bebeb3876bb515b7af1",
+      "verification\\track2\\mmio_test.py": "79749e5a86696c0bca087d64c5b515e0db6471d7f8f12eff1cbf2e3b218df244",
+      "verification\\track2\\qualification.py": "6bf1393ced5c6c921530a189eef4b2862366e691266ef16fd40334ea405bc667",
+      "verification\\track2\\rtl_tests.py": "15a78faace685376273539a3ddd938ea4af5e68fb7f1d713d4df972d0576003f",
+      "verification\\track2\\test_mmio_driver.c": "fc3950eaca2eb2a51babe3fc707f4fef8f9dc5f573f56caff5f7ced9e0b23470",
+      "verification\\track2\\test_qualification.py": "13d1e457b91b683028a4d0c5a2277bec34c50d5f1093be871fb4a35ea8b17aa1",
+      "verification\\chipyard\\riscv_xbt_rocc_adapter.sv": "45030074a0b5c51caa30f41325d0ee0b421b44b838b039546fec83bde14119a0",
+      "verification\\chipyard\\TRACK2_INTEGRATION.md": "8f436cd86ca70283e89370cce1f78a364c0ed0c40e600c70e46b521f703b9f88",
+      "verification\\chipyard\\XbtRoCCAccelerator.scala": "f8edb67e8b3f648cfae60cc0944becd33e06337ce54457ea5add65849454c739",
+      "verification\\litex\\__init__.py": "60ce1b0646f67ff23dc77b1128347de89461e9470e8db8a2d36a587c5b6545bc",
+      "verification\\litex\\arty.py": "eb8794f3cb27e5b865d7930081788403c694078126ceec2da7f90e14ac6e4a59",
+      "verification\\litex\\host.py": "e2c4ad95d02d9c0c2b46c06aeafe743b07f8149ccd2fe12b6c6ed291f8acfd7c",
+      "verification\\asic\\config.mk": "e264d211bc9013a2f0c11e19c4de04b2a7912310883080c3a758a3855a03f520",
+      "verification\\asic\\constraint.sdc": "bc334abe395935bc6b1f134acb8572bb549f4e61cae9512e1312499a622012d9",
+      "verification\\asic\\README.md": "36910dd1c9f0dffb0ed5be62e07ebe851b952c262b2447c72f8a00fa4a45b8a8",
+      "include\\Ternary\\Hardware\\xbt_mmio.h": "3956fad1a0c6ee1df4373704cedfa97d450dccacfae8a8cb3b281efd06a28d6d",
+      "specs\\core-profile-v0.1.json": "690ab6698c42bfe4db6d5e97a536d8ef46ce774062c0536e1bcec839b4c1c5a2",
+      "specs\\hardware-profile-v0.1.json": "e62ac8b4ed0e17e08ef87ae252c3f4fce4e8d04e1052df8f612366c46a64623d",
+      "specs\\layout_conformance.json": "0aef1f5719ed4d520f994724899d0abc10ebe5df64ee734dd7ff9b7e19303c53",
+      "specs\\ternary-float-v1.json": "246f05efa5da3a6152705d20ac06063904fc8eb3c4fa40cf27ae5d1a687b0fbe",
+      "specs\\track2-cpu-v1.json": "c7d83f2aea51eea4283eaf43e0e82eb0ac91e2c67aaac44141c7ee9c5fc71989",
+      "tools/track2.py": "994db97ae67a12b6aebf28872d7a3acdff5b4487e8abebc6c5f9ef4693e3dc3e",
+      "tools/gen_xbt_decoder.py": "9b5e9203a83fa0a166e92093fff50e3b79107cb507185093dc55a35098b3034c",
+      "requirements/hardware-litex.txt": "38d7e311dc7cc523f41a091513113a83dbc0aadf9dcb93be351f183797c43df6"
+    },
+    "tools": {
+      "iverilog": {
+        "path": "C:\\Users\\bhanu\\OneDrive\\Desktop\\Trium-XBT-compiler\\tools\\.toolchains\\oss-cad-suite\\bin\\iverilog.EXE",
+        "version": [
+          "Icarus Verilog version 14.0 (devel) (s20260301-1371-g88c38df4f-dirty)",
+          "",
+          "Copyright (c) 2000-2026 Stephen Williams (steve@icarus.com)"
+        ]
+      },
+      "vvp": {
+        "path": "C:\\Users\\bhanu\\OneDrive\\Desktop\\Trium-XBT-compiler\\tools\\.toolchains\\oss-cad-suite\\bin\\vvp.EXE",
+        "version": [
+          "Icarus Verilog runtime version 14.0 (devel) (s20260301-1371-g88c38df4f-dirty)",
+          "",
+          "Copyright (c) 2001-2026 Stephen Williams (steve@icarus.com)"
+        ]
+      },
+      "yosys": {
+        "path": "C:\\Users\\bhanu\\OneDrive\\Desktop\\Trium-XBT-compiler\\tools\\.toolchains\\oss-cad-suite\\bin\\yosys.EXE",
+        "version": [
+          "Yosys 0.71+185 (git sha1 0511be530, Release, GNU /usr/bin/x86_64-w64-mingw32-g++ 15.2.1)"
+        ]
+      }
+    }
+  },
+  "synthesis_tool": {
+    "path": "C:\\Users\\bhanu\\OneDrive\\Desktop\\Trium-XBT-compiler\\tools\\.toolchains\\oss-cad-suite\\bin\\yosys.EXE",
+    "version": [
+      "Yosys 0.71+185 (git sha1 0511be530, Release, GNU /usr/bin/x86_64-w64-mingw32-g++ 15.2.1)"
+    ]
+  },
+  "rtl": [
+    {
+      "name": "primitives",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS primitives checks=656"
+      ]
+    },
+    {
+      "name": "stream",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS stream responses=200 cycles=383"
+      ]
+    },
+    {
+      "name": "projection",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS projection rows=5 dots=15 cycles=26"
+      ]
+    },
+    {
+      "name": "fpga_uart",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS fpga serial packets=2 rows=16 K=768 dots=192"
+      ]
+    },
+    {
+      "name": "rocc",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS rocc stalls scalar_writeback rejection reset"
+      ]
+    },
+    {
+      "name": "rocc_transport",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS rocc stalls scalar_writeback rejection reset"
+      ]
+    },
+    {
+      "name": "stream_full_rate",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS stream responses=200 cycles=202"
+      ]
+    },
+    {
+      "name": "projection_positive",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS projection rows=1 dots=1 cycles=5"
+      ]
+    },
+    {
+      "name": "projection_negative_tail",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS projection rows=2 dots=2 cycles=9"
+      ]
+    },
+    {
+      "name": "projection_accumulator_limit",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS projection rows=1 dots=16 cycles=20"
+      ]
+    },
+    {
+      "name": "projection_reset",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS projection rows=5 dots=15 cycles=26"
+      ]
+    },
+    {
+      "name": "mmio",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS mmio snapshot ownership auxiliary invalid reset"
+      ]
+    },
+    {
+      "name": "wishbone",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS wishbone handshake byte_select burst_rejection"
+      ]
+    },
+    {
+      "name": "cpu_trace_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=195 cycles=222"
+      ]
+    },
+    {
+      "name": "cpu_trace_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=195 cycles=581"
+      ]
+    },
+    {
+      "name": "cpu_illegal_mul_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_illegal_mul_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_alignment_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_alignment_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_negative_address_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_negative_address_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_high_address_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=0 cycles=5"
+      ]
+    },
+    {
+      "name": "cpu_high_address_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=0 cycles=6"
+      ]
+    },
+    {
+      "name": "cpu_jump_alignment_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=0 cycles=5"
+      ]
+    },
+    {
+      "name": "cpu_jump_alignment_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=0 cycles=5"
+      ]
+    },
+    {
+      "name": "cpu_zero_register_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=2 cycles=7"
+      ]
+    },
+    {
+      "name": "cpu_zero_register_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=2 cycles=7"
+      ]
+    },
+    {
+      "name": "cpu_high_compare_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=8"
+      ]
+    },
+    {
+      "name": "cpu_high_compare_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=1 cycles=9"
+      ]
+    },
+    {
+      "name": "cpu_overflow_wait0",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=0 cycles=5"
+      ]
+    },
+    {
+      "name": "cpu_overflow_wait1",
+      "status": "pass",
+      "completion": [
+        "TRACK2_PASS cpu trace=0 cycles=5"
+      ]
+    }
+  ],
+  "formal": [
+    {
+      "name": "rtl_combinational_proof",
+      "status": "pass",
+      "seconds": 3.109,
+      "returncode": 0,
+      "scope": "BTHA identity/exclusion and decoder equivalence; not CPU or stream proof"
+    }
+  ],
+  "synthesis": [
+    {
+      "name": "xbt_btha64",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 2.89,
+      "returncode": 0,
+      "cells": 768,
+      "cell_types": {
+        "$_NAND_": 384,
+        "$_NOR_": 256,
+        "$_NOT_": 128
+      },
+      "raw_yosys_cells": 768,
+      "sequential_cells": 0,
+      "combinational_cells": 768,
+      "topological_depth": 5,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_btha64",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 9.25,
+      "returncode": 0,
+      "cells": 256,
+      "cell_types": {
+        "LUT2": 128,
+        "LUT4": 128
+      },
+      "raw_yosys_cells": 256,
+      "luts": 256,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_kogge_stone_adder64_v2",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 6.75,
+      "returncode": 0,
+      "cells": 8695,
+      "cell_types": {
+        "$_NAND_": 3666,
+        "$_NOR_": 3727,
+        "$_NOT_": 1302
+      },
+      "raw_yosys_cells": 8696,
+      "sequential_cells": 0,
+      "combinational_cells": 8695,
+      "topological_depth": 30,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_kogge_stone_adder64_v2",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 34.844,
+      "returncode": 0,
+      "cells": 3003,
+      "cell_types": {
+        "LUT2": 582,
+        "LUT3": 411,
+        "LUT4": 677,
+        "LUT5": 811,
+        "LUT6": 522
+      },
+      "raw_yosys_cells": 3004,
+      "luts": 3003,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_brent_kung_adder64",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 4.5,
+      "returncode": 0,
+      "cells": 3656,
+      "cell_types": {
+        "$_NAND_": 1511,
+        "$_NOR_": 1483,
+        "$_NOT_": 662
+      },
+      "raw_yosys_cells": 3657,
+      "sequential_cells": 0,
+      "combinational_cells": 3656,
+      "topological_depth": 44,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_brent_kung_adder64",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 13.75,
+      "returncode": 0,
+      "cells": 1072,
+      "cell_types": {
+        "LUT1": 2,
+        "LUT2": 183,
+        "LUT3": 100,
+        "LUT4": 300,
+        "LUT5": 269,
+        "LUT6": 215,
+        "MUXF7": 2,
+        "MUXF8": 1
+      },
+      "raw_yosys_cells": 1073,
+      "luts": 1069,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_planar_dot64",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 3.281,
+      "returncode": 0,
+      "cells": 2198,
+      "cell_types": {
+        "$_NAND_": 1144,
+        "$_NOR_": 796,
+        "$_NOT_": 258
+      },
+      "raw_yosys_cells": 2200,
+      "sequential_cells": 0,
+      "combinational_cells": 2198,
+      "topological_depth": 58,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_planar_dot64",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 11.156,
+      "returncode": 0,
+      "cells": 342,
+      "cell_types": {
+        "CARRY4": 2,
+        "LUT2": 23,
+        "LUT3": 18,
+        "LUT4": 142,
+        "LUT5": 68,
+        "LUT6": 88,
+        "MUXF7": 1
+      },
+      "raw_yosys_cells": 344,
+      "luts": 339,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_base243_decoder_arithmetic",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 3.032,
+      "returncode": 0,
+      "cells": 768,
+      "cell_types": {
+        "$_NAND_": 320,
+        "$_NOR_": 375,
+        "$_NOT_": 73
+      },
+      "raw_yosys_cells": 768,
+      "sequential_cells": 0,
+      "combinational_cells": 768,
+      "topological_depth": 29,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_base243_decoder_arithmetic",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 9.343,
+      "returncode": 0,
+      "cells": 76,
+      "cell_types": {
+        "CARRY4": 8,
+        "DSP48E1": 5,
+        "INV": 1,
+        "LUT2": 33,
+        "LUT3": 14,
+        "LUT4": 8,
+        "LUT5": 5,
+        "LUT6": 2
+      },
+      "raw_yosys_cells": 76,
+      "luts": 62,
+      "flip_flops": 0,
+      "dsp48": 5,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_base243_decoder",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 3.36,
+      "returncode": 0,
+      "cells": 318,
+      "cell_types": {
+        "$_NAND_": 157,
+        "$_NOR_": 128,
+        "$_NOT_": 33
+      },
+      "raw_yosys_cells": 318,
+      "sequential_cells": 0,
+      "combinational_cells": 318,
+      "topological_depth": 15,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_base243_decoder",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 9.703,
+      "returncode": 0,
+      "cells": 65,
+      "cell_types": {
+        "LUT2": 4,
+        "LUT3": 2,
+        "LUT4": 4,
+        "LUT5": 4,
+        "LUT6": 33,
+        "MUXF7": 13,
+        "MUXF8": 5
+      },
+      "raw_yosys_cells": 65,
+      "luts": 47,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "riscv_xbt_alu_ks",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 12.032,
+      "returncode": 0,
+      "cells": 19764,
+      "cell_types": {
+        "$_NAND_": 9186,
+        "$_NOR_": 8284,
+        "$_NOT_": 2294
+      },
+      "raw_yosys_cells": 19772,
+      "sequential_cells": 0,
+      "combinational_cells": 19764,
+      "topological_depth": 60,
+      "depth_is_timing": false
+    },
+    {
+      "name": "riscv_xbt_alu_ks",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 45.953,
+      "returncode": 0,
+      "cells": 5345,
+      "cell_types": {
+        "CARRY4": 5,
+        "LUT2": 830,
+        "LUT3": 924,
+        "LUT4": 922,
+        "LUT5": 1796,
+        "LUT6": 852,
+        "MUXF7": 12,
+        "MUXF8": 4
+      },
+      "raw_yosys_cells": 5353,
+      "luts": 5324,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "riscv_xbt_alu_bk",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 11.079,
+      "returncode": 0,
+      "cells": 15117,
+      "cell_types": {
+        "$_NAND_": 7112,
+        "$_NOR_": 6311,
+        "$_NOT_": 1694
+      },
+      "raw_yosys_cells": 15125,
+      "sequential_cells": 0,
+      "combinational_cells": 15117,
+      "topological_depth": 60,
+      "depth_is_timing": false
+    },
+    {
+      "name": "riscv_xbt_alu_bk",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 26.0,
+      "returncode": 0,
+      "cells": 3591,
+      "cell_types": {
+        "CARRY4": 5,
+        "LUT1": 3,
+        "LUT2": 483,
+        "LUT3": 626,
+        "LUT4": 577,
+        "LUT5": 1239,
+        "LUT6": 642,
+        "MUXF7": 11,
+        "MUXF8": 5
+      },
+      "raw_yosys_cells": 3599,
+      "luts": 3570,
+      "flip_flops": 0,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_dot_stream",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 3.297,
+      "returncode": 0,
+      "cells": 2166,
+      "cell_types": {
+        "$_DFFE_PN0P_": 50,
+        "$_NAND_": 1026,
+        "$_NOR_": 773,
+        "$_NOT_": 317
+      },
+      "raw_yosys_cells": 2170,
+      "sequential_cells": 50,
+      "combinational_cells": 2116,
+      "topological_depth": 36,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_dot_stream",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 11.141,
+      "returncode": 0,
+      "cells": 418,
+      "cell_types": {
+        "BUFG": 1,
+        "CARRY4": 10,
+        "FDCE": 50,
+        "INV": 1,
+        "LUT2": 17,
+        "LUT3": 43,
+        "LUT4": 138,
+        "LUT5": 47,
+        "LUT6": 99,
+        "MUXF7": 8,
+        "MUXF8": 4
+      },
+      "raw_yosys_cells": 422,
+      "luts": 344,
+      "flip_flops": 50,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_projection_engine",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 43.735,
+      "returncode": 0,
+      "cells": 127478,
+      "cell_types": {
+        "$_DFFE_PN0P_": 566,
+        "$_DFFE_PP_": 28904,
+        "$_DFF_PN0_": 100,
+        "$_NAND_": 79483,
+        "$_NOR_": 15988,
+        "$_NOT_": 2437
+      },
+      "raw_yosys_cells": 127496,
+      "sequential_cells": 29570,
+      "combinational_cells": 97908,
+      "topological_depth": 65,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_projection_engine",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 35.156,
+      "returncode": 0,
+      "cells": 3752,
+      "cell_types": {
+        "BUFG": 1,
+        "CARRY4": 113,
+        "FDCE": 666,
+        "FDRE": 128,
+        "INV": 61,
+        "LUT2": 327,
+        "LUT3": 321,
+        "LUT4": 265,
+        "LUT5": 699,
+        "LUT6": 721,
+        "MUXF7": 292,
+        "MUXF8": 133,
+        "RAM32M": 22,
+        "RAMB18E1": 3
+      },
+      "raw_yosys_cells": 3770,
+      "luts": 2333,
+      "flip_flops": 794,
+      "dsp48": 0,
+      "block_ram": 3
+    },
+    {
+      "name": "trium_cpu_core",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 34.094,
+      "returncode": 0,
+      "cells": 64080,
+      "cell_types": {
+        "$_DFFE_PN0N_": 976,
+        "$_DFFE_PN0P_": 4198,
+        "$_NAND_": 17688,
+        "$_NOR_": 32394,
+        "$_NOT_": 8824
+      },
+      "raw_yosys_cells": 64089,
+      "sequential_cells": 5174,
+      "combinational_cells": 58906,
+      "topological_depth": 390,
+      "depth_is_timing": false
+    },
+    {
+      "name": "trium_cpu_core",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 122.594,
+      "returncode": 0,
+      "cells": 16546,
+      "cell_types": {
+        "BUFG": 1,
+        "CARRY4": 601,
+        "FDCE": 5174,
+        "INV": 55,
+        "LUT2": 1110,
+        "LUT3": 1461,
+        "LUT4": 1407,
+        "LUT5": 3859,
+        "LUT6": 2868,
+        "MUXF7": 7,
+        "MUXF8": 3
+      },
+      "raw_yosys_cells": 16555,
+      "luts": 10705,
+      "flip_flops": 5174,
+      "dsp48": 0,
+      "block_ram": 0
+    },
+    {
+      "name": "xbt_mmio",
+      "backend": "cmos2",
+      "status": "pass",
+      "seconds": 12.093,
+      "returncode": 0,
+      "cells": 24916,
+      "cell_types": {
+        "$_DFFE_PN0P_": 1454,
+        "$_DFF_PN0_": 4,
+        "$_NAND_": 10010,
+        "$_NOR_": 8954,
+        "$_NOT_": 4494
+      },
+      "raw_yosys_cells": 24925,
+      "sequential_cells": 1458,
+      "combinational_cells": 23458,
+      "topological_depth": 67,
+      "depth_is_timing": false
+    },
+    {
+      "name": "xbt_mmio",
+      "backend": "xc7",
+      "status": "pass",
+      "seconds": 34.593,
+      "returncode": 0,
+      "cells": 6275,
+      "cell_types": {
+        "BUFG": 1,
+        "CARRY4": 37,
+        "FDCE": 1458,
+        "INV": 3,
+        "LUT2": 480,
+        "LUT3": 645,
+        "LUT4": 870,
+        "LUT5": 1340,
+        "LUT6": 1422,
+        "MUXF7": 14,
+        "MUXF8": 5
+      },
+      "raw_yosys_cells": 6284,
+      "luts": 4757,
+      "flip_flops": 1458,
+      "dsp48": 0,
+      "block_ram": 0
+    }
+  ],
+  "external": {
+    "fpga": [
+      {
+        "name": "routed_fpga",
+        "status": "skipped",
+        "reason": "vivado_missing"
+      }
+    ],
+    "asic": [
+      {
+        "name": "asic_pre_layout",
+        "status": "skipped",
+        "reason": "technology_liberty_required"
+      }
+    ],
+    "board": [
+      {
+        "name": "board",
+        "status": "skipped",
+        "reason": "explicit_serial_port_required"
+      }
+    ]
+  }
+}

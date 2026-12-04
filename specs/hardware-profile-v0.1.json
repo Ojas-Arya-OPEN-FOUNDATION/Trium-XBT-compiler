@@ -1,0 +1,45 @@
+{
+  "profile": "trium-xbt-binary-hardware-v0.1",
+  "implementation": "binary dual-rail RTL, not physical three-state circuitry",
+  "rail_encoding": {"negative": [0,1], "zero": [0,0], "positive": [1,0], "invalid": [1,1]},
+  "lanes": 64,
+  "semantics": {
+    "lane_product": "Independent ternary products at each lane, not positional multiplication.",
+    "dot64": "Signed sum of 64 lane products in [-64,64]; scalar output is signed binary.",
+    "positional_word": "Sum of (P[i]-N[i])*3**i for i=0..63.",
+    "btha_btfa_csamac": "Per-lane sum and auxiliary carry; represented result is sum+3*carry.",
+    "ksadd": "Canonical positional sum and a signed carry at weight 3**64, exposed in auxiliary rail bit 0.",
+    "pack243": "Encodes low five lanes; upper lanes are deliberately ignored.",
+    "unpack243": "Decodes low scalar byte; byte values 243..255 are invalid in the MMIO profile.",
+    "legacy_alu": "Combinational ALU retains historical invalid-byte-to-zero behavior; checked MMIO is stricter.",
+    "cpu": "Separate positional register ABI in track2-cpu-v1.json; no general RISC-V compliance claim."
+  },
+  "mmio": {
+    "abi_id": "0x58420101", "address_bytes": 256, "data_bits": 32,
+    "word_order": "least significant 32-bit word at lower address",
+    "access": "aligned full 32-bit words, one exclusive client, no DMA, one outstanding command",
+    "registers": {
+      "0x00": "ID, read-only", "0x04": "status: bit0 busy, bit1 done, bits3:2 result status",
+      "0x08": "command: funct3 bits2:0, funct7 bits14:8; other bits must be zero",
+      "0x0c": "tag", "0x10": "control write: 1 start, 2 acknowledge, 4 soft reset",
+      "0x20..0x4f": "A.P, A.N, B.P, B.N, RD.P, RD.N: six 64-bit operands",
+      "0x50": "scalar source, 64-bit", "0x58": "12-bit immediate",
+      "0x60..0x87": "result P,N,auxiliary P,N,scalar: five 64-bit outputs, read-only",
+      "0x88": "completion tag", "0x90": "accepted commands, 64-bit", "0x98": "completed commands, 64-bit"
+    },
+    "result_status": {"0":"success", "1":"invalid encoding", "2":"unsupported operation or shift overflow"},
+    "ownership": "START snapshots all inputs. Configuration may change independently. Results remain stable until ACK/reset. START while busy/done and ACK while busy return bus error without mutation. Result reads have no side effects.",
+    "reset": "Clears configuration, counters and outstanding/completed work; callers must coordinate reset exclusively. Tags are caller-owned and must not be reused before acknowledgement.",
+    "completion": "One execution cycle after the acceptance edge. Bus/host overhead is additional.",
+    "faults": "Malformed bus accesses error without mutation. Invalid arithmetic operands complete with an error status and zeroed outputs."
+  },
+  "projection": {
+    "weights": "13 Base-243 bytes per 64 lanes, lane order increasing; discard storage lane 64",
+    "activation_storage": "two 64-bit rails per block, reused across rows",
+    "tail": "1..64 valid lanes in final block; both operand tails masked",
+    "accumulator": "signed clog2(MAX_BLOCKS*64+1)+1 bits; externally sign-extended to 64",
+    "configuration": "load only when idle; all required words must have been loaded since reset",
+    "transport": "ready/valid load and output streams; no autonomous host-memory access"
+  },
+  "qualification": "See docs/TRACK2_P0_P5.md. Synthesis gates/depth are not physical area, frequency, or energy."
+}

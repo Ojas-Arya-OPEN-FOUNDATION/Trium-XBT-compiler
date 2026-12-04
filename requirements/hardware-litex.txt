@@ -1,0 +1,8 @@
+# Versions used for local gateware elaboration (no Vivado or board run implied).
+migen==0.10.0
+litex==2024.12
+litex-boards==2023.12
+litedram==2024.12
+liteeth==2024.12
+liteiclink==2025.4
+pyserial==3.5

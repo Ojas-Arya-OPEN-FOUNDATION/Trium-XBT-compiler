@@ -33,7 +33,7 @@ Balanced ternary (`{-1, 0, +1}`) eliminates hardware multipliers for ternary wei
 | Track | Focus | Core Components | Current Status |
 | :--- | :--- | :--- | :--- |
 | **Track 1 — Present-Day Hardware Compiler & SDK** | High-throughput balanced ternary execution on commodity x86_64, ARM64, Vulkan, and CUDA | Checked scalar Core IR (`int39`, `BTFP<1..40>`), AVX-512/AVX2/NEON bit-sliced ternary GEMM (`include/Ternary/Blas/TernaryMicroKernel.hpp`), Vulkan/CUDA map kernels, `libtrium_sdk` (C, C++20, Python `trium`, Rust `bt_runtime::sdk`), unified `tools/trium_workflow.py` | **Measured & verified on bare-metal CPUs** (90 CTest targets; Xeon Platinum 8481C & Apple M2 reproductions) |
-| **Track 2 — Next-Generation Ternary & RISC-V `Xbt` Hardware Compiler** | Target-agnostic backend authoring, ISA selection, co-simulation, and synthesizable RTL | Declarative YAML targets (`targets/*.yaml` → `tools/gen_targets.py` → `tools/gen_backend.py`), rule-driven `XbtInstructionSelector` (v1+v2 Custom-0 `0x0B`), POSIX-pipe `ExternalSimulator`, `hw/riscv_xbt_extension.sv`, 5-stage `hw/trium_cpu_core.sv`, `hw/tb_riscv_xbt_alu.sv`, `hw/synth_xbt_yosys.ys`, Chipyard `WithXbtRoCCAccelerator`, `tools/run_hardware_benchmarks.py` | **Pre-silicon RTL & synthesis verified** (16,331 Golden Model checks; 280 Verilator ALU checks; ABC `ltp = 59` gates; Artix-7 `4,929 LUTs`) |
+| **Track 2 — Ternary & RISC-V `Xbt` Hardware Compiler** | Target descriptions, instruction selection, RTL, streamed DOT and packed projection | `hw/`, `tools/track2.py`, MMIO/Wishbone and RoCC interfaces | **RTL simulation, scoped formal proofs, and Yosys synthesis**; routed FPGA, physical board and ASIC qualification remain separate. See [current implementation and evidence](docs/TRACK2_P0_P5.md). |
 
 ```mermaid
 flowchart TD
@@ -132,8 +132,8 @@ Direct hardware counter timings (`cntvct_el0` at 1.00 ns/tick on Apple Silicon, 
 Validates compiler code generation from C source through `trium_cc` and instruction selection:
 
 * **768-Trit Dot Product (`dot768`)**:
-  * Xbt SIMD Instructions: **`12 insns`** (12 cycles) vs. Scalar loop: **`1,536 insns`** (1,536 cycles) $\rightarrow$ **`128.0×` Instruction & Cycle Speedup**.
-  * Dynamic Power: Dual-rail transitions reduced from 2,575 down to 1,323 (**`1.95×` power reduction**).
+  * Analytical instruction counts: 12 DOT64 operations versus 1,536 scalar operations, excluding transfers, accumulation and control. This is not a measured cycle speedup.
+  * Model transition counts are activity proxies; they do not establish dynamic power or energy savings.
 * **Branchless Relational Operators**: All 6 relational operators (`>`, `<`, `==`, `!=`, `>=`, `<=`) lowered into branchless `xbt.sign` + `xbt.cmov*` sequences (0 branch penalties, 0 pipeline flushes).
 * **Base-243 Hardware Codec**: 243/243 byte roundtrip verified in 486 cycles.
 * **Kogge-Stone & 0-Gate Wire Negation**: 1,000/1,000 random pairs verified; 1,000 wire-swap negations confirmed.
@@ -141,10 +141,11 @@ Validates compiler code generation from C source through `trium_cc` and instruct
 
 ### 6. CPU Core & Dhrystone Pipeline Benchmark (`verification/benchmarks/trium_cpu_benchmark.py`)
 
-Cycle-accurate execution on the standalone synthesizable 5-stage CPU core:
-* **C Program Execution**: `compute_sum(10)` compiled from C AST $\rightarrow$ executed with exact return value `55`.
-* **Dhrystone 2.1 Benchmark**: 250,000 instructions executed in 310,960 cycles (**CPI: 1.24**).
-* **Dynamic Energy Reduction**: **`-26.1%` dynamic power reduction** vs RV32I binary baseline (2.54 trit-flips/insn vs 3.94 bit-flips/insn).
+This script exercises the Python instruction model. It does not execute the
+SystemVerilog CPU or establish Dhrystone correctness or power savings. Optional
+assembly is supplied with `TRIUM_DHRYSTONE_ASM`; absent or unqualified Dhrystone
+runs are reported as skipped. Use `python tools/track2.py rtl --require-tools`
+for actual CPU retirement-trace checks against an independent integer oracle.
 
 ### 7. ForgeBench & USN REBEL-6 Comparative Verification
 
@@ -289,14 +290,17 @@ python3 tools/run_hardware_benchmarks.py
 
 ### Direct RTL Simulation & Yosys Synthesis Commands
 
+Current Track 2 implementation, measured results, qualification commands, and
+remaining FPGA/ASIC work: [Track 2 status](docs/TRACK2_P0_P5.md).
+
 ```bash
 # Verilator lint + binary simulation of riscv_xbt_alu (v1 + v2 ISA) & Kogge-Stone v2
-verilator --lint-only -Wall -Wno-DECLFILENAME hw/riscv_xbt_extension.sv hw/tb_riscv_xbt_alu.sv
+verilator --lint-only --timing -Wall -Wno-DECLFILENAME --top-module tb_riscv_xbt_alu hw/riscv_xbt_extension.sv hw/tb_riscv_xbt_alu.sv
 verilator --binary -Wall -Wno-DECLFILENAME --top-module tb_riscv_xbt_alu \
   hw/riscv_xbt_extension.sv hw/tb_riscv_xbt_alu.sv && ./obj_dir/Vtb_riscv_xbt_alu
 
 # Verilator simulation of the standalone 5-stage pipelined CPU core (hw/trium_cpu_core.sv)
-# Executes real multi-instruction loop + XBT.DOT64 program, retiring 34 instructions over 67 cycles
+# Executes a loop + XBT.DOT64 smoke test; use track2.py for precise retirement checks.
 verilator --binary -Wall -Wno-DECLFILENAME -Wno-UNUSED --top-module tb_trium_cpu_core \
   hw/riscv_xbt_extension.sv hw/trium_cpu_core.sv hw/tb_trium_cpu_core.sv && ./obj_dir/Vtb_trium_cpu_core
 
@@ -313,7 +317,13 @@ yosys -s hw/synth_xbt_abc.ys
 yosys -s hw/synth_xbt_fpga_xilinx.ys
 ```
 
-#### 1. Synthesized CMOS-2 Standard-Cell Gate Counts (Yosys 0.71, unminimized `-noabc` + `hw/cmos2_map.v`)
+**Historical pre-change snapshot:** the three tables below describe earlier RTL
+and tool settings. They are retained for context and are **not current benchmark
+results**. The current CPU has a stricter instruction contract and additional
+correctness logic; old/new CPU cell counts do not compare equivalent behavior.
+Xilinx synthesis alone does not consume the XDC or establish 100 MHz closure.
+
+#### 1. Historical CMOS-2 Standard-Cell Gate Counts (unminimized `-noabc` + `hw/cmos2_map.v`)
 
 | RTL Module | CMOS-2 Cell Count | Description |
 | :--- | :--- | :--- |
@@ -356,7 +366,10 @@ Synthesized with Yosys `synth_xilinx -family xc7` and mapped directly to 6-input
 
 *Note: When `verilator`, `iverilog`, or `yosys` are absent on a machine, `tools/run_hardware_benchmarks.py` records those stages explicitly as `skipped` (`tool_not_installed`) rather than substituting analytical estimates. Pass `--require-eda` in CI to enforce EDA availability.*
 
-For SoC integration, `verification/chipyard/XbtRoCCAccelerator.scala` and `verification/chipyard/riscv_xbt_rocc_adapter.sv` provide the Chipyard `WithXbtRoCCAccelerator` RoCC wrapper for `riscv_xbt_alu`, alongside the 5-stage pipelined standalone core in `hw/trium_cpu_core.sv`.
+For SoC integration, use the [RoCC transport contract](verification/chipyard/TRACK2_INTEGRATION.md)
+or the optional `verification/litex/arty.py` MMIO target. RoCC, MMIO and the standalone
+CPU have distinct software contracts. Chipyard elaboration and physical LiteX
+board execution are not implied by passing the adapter RTL tests.
 
 ---
 

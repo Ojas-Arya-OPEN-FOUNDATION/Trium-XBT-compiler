@@ -1,0 +1,14 @@
+{
+  "profile": "trium-cpu-v1",
+  "registers": {"count": 32, "trits": 64, "encoding": "disjoint positive/negative rails", "zero": 0},
+  "instructions": ["ADD", "SUB", "ADDI", "BEQ", "BNE", "BLT", "BGE", "JAL", "JALR", "LW-rail", "SW-rail", "XBT.KSADD", "XBT.DOT64", "XBT.NEG", "EBREAK"],
+  "unsupported": "All other encodings trap; this is not an RV32I/RV64I-compliant processor. MUL is not silently substituted.",
+  "arithmetic": "64-trit positional addition/subtraction; carry-out traps. DOT64 counts lane products and encodes its signed result as a positional value.",
+  "immediates": "Instruction immediates are sign-extended binary integers converted to balanced ternary.",
+  "memory": {"address_bits": 32, "alignment": 4, "cell_payload_bits": 128, "address_units": "logical bytes", "transfer": "one complete rail cell per LW/SW", "compatibility": "Not a byte-addressable C ABI; consecutive cells occupy logical addresses 0,4,8,...", "handshake": "With WAIT_STATES=1, each request completes on a rising edge with ready=1. The slave must hold response data for that edge; stores occur only on req&&ready. No outstanding split transactions."},
+  "reset": "Clears pipeline validity/registers/counters and cancels requests; does not clear external memory.",
+  "retirement": "Every nonfaulting instruction commits once, including stores, branches, and writes to zero; EBREAK is a trap, not retired.",
+  "traps": {"1":"EBREAK", "2":"illegal instruction", "3":"invalid input rails", "4":"address range", "5":"data alignment", "6":"instruction alignment", "7":"positional overflow"},
+  "trap_policy": "In-order stop with older instructions completed and younger work squashed; reset is required to restart.",
+  "counter_note": "tritflip_count counts changed trit lanes in the destination register; it is not power or energy."
+}

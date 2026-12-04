@@ -10,7 +10,7 @@ Executes only real, locally verifiable checks and never fabricates silicon or ED
 
 When an EDA tool (verilator, iverilog, yosys) is not installed, its section is recorded
 explicitly as {"status": "skipped", "reason": "tool_not_installed"}. Passing --require-eda
-causes exit code 77 (CTest SKIP) if any EDA tool is unavailable.
+causes exit code 1 if any required EDA stage is unavailable.
 """
 
 from __future__ import annotations
@@ -246,7 +246,7 @@ def run_yosys_synthesis() -> Dict[str, Any]:
             current = None
 
     return {
-        "status": "pass",
+        "status": "pass" if modules else "fail",
         "tool": "yosys",
         "elapsed_ms": round(elapsed_ms, 2),
         "module_cell_counts": modules,
@@ -288,7 +288,7 @@ def run_yosys_abc_synthesis() -> Dict[str, Any]:
     for name, body in sections:
         name = name.strip()
         idx = body.rfind("Printing statistics.")
-        cells = 0
+        cells = None
         if idx != -1:
             final_stat = body[idx:]
             if "=== design hierarchy ===" in final_stat:
@@ -302,11 +302,11 @@ def run_yosys_abc_synthesis() -> Dict[str, Any]:
                     cells = int(m_c.group(1))
 
         ltp_matches = re.findall(r"Longest topological path in [^\s]+ \(length=(\d+)\):", body)
-        ltp = int(ltp_matches[0]) if ltp_matches else 0
+        ltp = int(ltp_matches[0]) if ltp_matches else None
         modules[name] = {"cells": cells, "logic_depth_ltp": ltp}
 
     return {
-        "status": "pass",
+        "status": "pass" if modules and all(v['cells'] is not None and v['logic_depth_ltp'] is not None for v in modules.values()) else "fail",
         "tool": "yosys+abc",
         "elapsed_ms": round(elapsed_ms, 2),
         "modules": modules,
@@ -355,7 +355,7 @@ def run_yosys_fpga_xilinx() -> Dict[str, Any]:
             m_blk = list(re.finditer(r"===\s+([^\n]+?)\s+===(.*?)(?====|\Z)", final_stat, re.DOTALL))
             target_text = m_blk[-1].group(2) if m_blk else final_stat
 
-        cells = 0
+        cells = None
         luts = 0
         ffs = 0
         for line in target_text.splitlines():
@@ -372,7 +372,7 @@ def run_yosys_fpga_xilinx() -> Dict[str, Any]:
         modules[name] = {"cells": cells, "luts": luts, "ffs": ffs}
 
     return {
-        "status": "pass",
+        "status": "pass" if modules and all(v['cells'] is not None for v in modules.values()) else "fail",
         "tool": "yosys_xilinx",
         "elapsed_ms": round(elapsed_ms, 2),
         "modules": modules,
@@ -442,16 +442,23 @@ def run_external_simulator_check() -> Dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run real Trium-XBT hardware benchmarks & RTL checks.")
-    parser.add_argument("--require-eda", action="store_true", help="Exit 77 if Verilator/Icarus or Yosys is missing.")
+    parser.add_argument("--require-eda", action="store_true", help="Fail if required EDA stages are unavailable.")
     parser.add_argument("--no-write-log", action="store_true", help="Do not write JSON report into verification/regression_logs/.")
     args = parser.parse_args()
 
+    from tools.track2 import environment,rtl,provenance
+    os.environ.update(environment())
+    track2_dir=REPO_ROOT/'build/track2/qualification'
+    track2_dir.mkdir(parents=True,exist_ok=True)
+    track2_results=rtl(track2_dir,os.environ.copy())
+    track2_status='fail' if any(r['status']=='fail' for r in track2_results) else 'skipped' if any(r['status']=='skipped' for r in track2_results) else 'pass'
     now = datetime.datetime.now(datetime.timezone.utc)
     report: Dict[str, Any] = {
         "schema_version": 1,
         "timestamp_utc": now.isoformat(),
         "platform": f"{platform.system()} {platform.machine()}",
         "python": platform.python_version(),
+        "provenance": provenance(os.environ.copy()),
         "tools_detected": {
             "verilator": bool(shutil.which("verilator")),
             "iverilog": bool(shutil.which("iverilog")),
@@ -459,6 +466,7 @@ def main() -> int:
             "g++": bool(shutil.which("g++")),
         },
         "suites": {
+            "track2_cpu_and_interfaces": {"status":track2_status,"results":track2_results},
             "golden_model_v1_v2": run_golden_model_suite(),
             "external_simulator_pipe": run_external_simulator_check(),
             "rtl_testbench": run_rtl_testbench(),
@@ -470,10 +478,8 @@ def main() -> int:
 
     statuses = [v["status"] for v in report["suites"].values()]
     has_fail = any(s == "fail" for s in statuses)
-    eda_skipped = (
-        report["suites"]["rtl_testbench"]["status"] == "skipped"
-        or report["suites"]["yosys_synthesis"]["status"] == "skipped"
-    )
+    eda_skipped = any(report['suites'][name]['status']=='skipped' for name in
+                      ('track2_cpu_and_interfaces','rtl_testbench','yosys_synthesis','yosys_abc_synthesis','yosys_fpga_xilinx'))
     report["overall_status"] = "fail" if has_fail else ("partial_eda_skipped" if eda_skipped else "pass")
 
     if not args.no_write_log:
@@ -491,7 +497,7 @@ def main() -> int:
     if has_fail:
         return 1
     if args.require_eda and eda_skipped:
-        return 77
+        return 1
     return 0
 
 

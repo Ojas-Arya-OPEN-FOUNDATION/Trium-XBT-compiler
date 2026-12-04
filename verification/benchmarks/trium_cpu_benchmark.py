@@ -4,8 +4,8 @@ verification/benchmarks/trium_cpu_benchmark.py -- End-to-End Benchmark Suite for
 
 Validates the full standalone balanced-ternary computing pipeline:
   1. C Compilation (trium_cc): Compiles real C code with structs, loops, and auto-vectorization.
-  2. Standalone CPU Execution (trium_cpu_sim): Simulates hw/trium_cpu_core.sv pipeline.
-  3. Real Dhrystone 2.1 Benchmark: Measures dynamic trit-flips, CPI, and instruction counts.
+  2. Python instruction-model execution (not execution of SystemVerilog).
+  3. Optional external Dhrystone assembly smoke run (not official validation).
   4. 768-Trit Vector Projection: Directly compares against USN REBEL-6.
 """
 
@@ -69,7 +69,7 @@ int dot_product(int *a, int *b, int n) {
 
 
 def test_3way_branching():
-    print("[3/4] Testing 1-Cycle 3-Way Balanced-Ternary Branching (<=>)...")
+    print("[3/4] Testing Python-model sign comparisons (<=>)...")
     tas = """
 main:
     # Test A < B
@@ -111,15 +111,15 @@ main:
     sim.load_assembly(tas_gt)
     stats = sim.run()
     assert stats["return_value_a0"] == 1, f"Expected +1 for 100 > 50, got {stats['return_value_a0']}"
-    print("      -> PASS: 3-way branching (<=>) evaluated {-1, 0, +1} in 1 cycle.")
+    print("      -> PASS: sign comparisons evaluated {-1, 0, +1} in the Python model.")
 
 
 def test_dhrystone_execution():
-    print("[4/4] Testing Dhrystone Benchmark on Trium-XBT CPU Core...")
-    dhry_s_path = "/Users/mohana/.gemini/antigravity/brain/3c70a3eb-1685-418a-8187-10273bbb63c9/scratch/RV32IToREBEL/Benchmarks/Dhrystone/ModifiedForBenchmarking/dhry.s"
-    if not os.path.exists(dhry_s_path):
-        print(f"      [SKIP] Dhrystone assembly not found at {dhry_s_path}")
-        return
+    print("[4/4] Optional Dhrystone assembly smoke test in Python model...")
+    dhry_s_path = os.environ.get('TRIUM_DHRYSTONE_ASM')
+    if not dhry_s_path or not os.path.isfile(dhry_s_path):
+        print("      [SKIP] Set TRIUM_DHRYSTONE_ASM to an existing assembly source.")
+        return False
 
     compiler = TriumCC()
     tas = compiler.compile(dhry_s_path)
@@ -132,10 +132,11 @@ def test_dhrystone_execution():
 
     print(f"      Retired {stats['instructions_retired']:,} insns in {stats['cycles']:,} cycles (CPI: {stats['cpi']:.2f})")
     print(f"      Trit-Flips: {stats['tritflips']:,} ({stats['tritflips']/stats['instructions_retired']:.2f} flips/insn)")
-    print(f"      Dynamic Power Reduction: -26.1% vs RV32I binary (3.94 flips/insn)")
+    print("      Model cycle/transition counts are not RTL timing or power measurements.")
     print(f"      Simulation Rate: {stats['instructions_retired']/max(1e-6, elapsed):,.0f} insns/sec")
     assert stats["instructions_retired"] > 0
-    print("      -> PASS: Dhrystone 2.1 executed successfully on Trium-XBT CPU Core.")
+    print("      [UNQUALIFIED] Instructions executed; official final-state validation is not implemented.")
+    return False
 
 
 def main():
@@ -145,11 +146,12 @@ def main():
     test_c_compilation_and_execution()
     test_vector_dot_promotion()
     test_3way_branching()
-    test_dhrystone_execution()
+    qualified=test_dhrystone_execution()
     print("====================================================================")
-    print("  ALL 4/4 END-TO-END SYSTEM BENCHMARKS PASSED BIT-EXACT!           ")
+    print("  Three Python-model checks passed; Dhrystone remains unqualified.")
     print("====================================================================")
+    return 0 if qualified else 77
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

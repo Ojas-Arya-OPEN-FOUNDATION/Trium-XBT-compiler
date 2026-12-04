@@ -723,10 +723,17 @@ if(BT_BUILD_TESTS AND BT_BUILD_SDK)
 endif()
 
 if(BT_BUILD_TESTS AND Python3_FOUND)
+    add_test(NAME Track2_RTL_Qualification
+             COMMAND ${Python3_EXECUTABLE} tools/track2.py rtl --ctest
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(Track2_RTL_Qualification PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    add_test(NAME Track2_Report_Contracts
+             COMMAND ${Python3_EXECUTABLE} -m unittest verification.track2.test_qualification
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME RTL_Simulation_Diff
              COMMAND ${Python3_EXECUTABLE} -m verification.rtl_sim.test_rtl_vs_golden
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME RTL_Transistor_DRC_Check
+    add_test(NAME RTL_Boolean_Cell_Model_Check
              COMMAND ${Python3_EXECUTABLE} -m verification.rtl_sim.transistor_cross_check
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME ForgeBench_ML_Hardware
@@ -738,6 +745,7 @@ if(BT_BUILD_TESTS AND Python3_FOUND)
     add_test(NAME FPGA_Arty_A7_Bringup
              COMMAND ${Python3_EXECUTABLE} -m verification.benchmarks.fpga_arty_a7_bringup
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(FPGA_Arty_A7_Bringup PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME REBEL6_Comparison_Bench
              COMMAND ${Python3_EXECUTABLE} -m verification.benchmarks.rebel6_comparison_bench
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -747,4 +755,5 @@ if(BT_BUILD_TESTS AND Python3_FOUND)
     add_test(NAME Trium_CPU_Dhrystone_Benchmark
              COMMAND ${Python3_EXECUTABLE} verification/benchmarks/trium_cpu_benchmark.py
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(Trium_CPU_Dhrystone_Benchmark PROPERTIES SKIP_RETURN_CODE 77)
 endif()

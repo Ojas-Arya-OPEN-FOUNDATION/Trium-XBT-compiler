@@ -39,6 +39,11 @@ module tb_trium_cpu_core;
     logic [63:0] cycle_count;
     logic [63:0] instret_count;
     logic [63:0] tritflip_count;
+    wire unused_trap,unused_tv,unused_tt,unused_tw;
+    wire [3:0] unused_cause;
+    wire [31:0] unused_pc,unused_insn;
+    wire [4:0] unused_rd;
+    wire [63:0] unused_p,unused_n;
     wire         _unused_tb = &{1'b0, imem_addr[31:8], imem_addr[1:0], imem_req, dmem_addr[31:8], dmem_addr[1:0], 1'b0};
 
     // -------------------------------------------------------------------------
@@ -50,6 +55,7 @@ module tb_trium_cpu_core;
         .imem_addr      (imem_addr),
         .imem_rdata     (imem_rdata),
         .imem_req       (imem_req),
+        .imem_ready     (1'b1),
         .dmem_addr      (dmem_addr),
         .dmem_wdata_p   (dmem_wdata_p),
         .dmem_wdata_n   (dmem_wdata_n),
@@ -57,9 +63,12 @@ module tb_trium_cpu_core;
         .dmem_rdata_n   (dmem_rdata_n),
         .dmem_we        (dmem_we),
         .dmem_req       (dmem_req),
+        .dmem_ready     (1'b1),
         .cycle_count    (cycle_count),
         .instret_count  (instret_count),
-        .tritflip_count (tritflip_count)
+        .tritflip_count (tritflip_count),
+        .trap(unused_trap),.trap_cause(unused_cause),.trace_valid(unused_tv),.trace_trap(unused_tt),.trace_wen(unused_tw),
+        .trace_pc(unused_pc),.trace_insn(unused_insn),.trace_rd(unused_rd),.trace_p(unused_p),.trace_n(unused_n)
     );
 
     // -------------------------------------------------------------------------
@@ -74,15 +83,15 @@ module tb_trium_cpu_core;
         imem[0]  = 32'h00000313; // 0x00: addi tr6, tr0, 0     (loop counter i = 0)
         imem[1]  = 32'h00400393; // 0x04: addi tr7, tr0, 4     (loop bound N = 4)
         imem[2]  = 32'h00000293; // 0x08: addi tr5, tr0, 0     (accumulator acc = 0)
-        imem[3]  = 32'h00700513; // 0x0C: addi tr10, tr0, 7    (vec A: 3 trits +1)
-        imem[4]  = 32'h00700593; // 0x10: addi tr11, tr0, 7    (vec B: 3 trits +1)
+        imem[3]  = 32'h00D00513; // addi tr10,tr0,13: ternary +++
+        imem[4]  = 32'h00D00593; // addi tr11,tr0,13: ternary +++
         // Loop Body:
         imem[5]  = 32'h00B5260B; // 0x14: xbt.dot64 tr12, tr10, tr11 (dot = +3 -> dual-rail P=0b010, N=0b000)
         imem[6]  = 32'h00C282B3; // 0x18: add tr5, tr5, tr12   (acc += +3 in balanced ternary)
         imem[7]  = 32'h00130313; // 0x1C: addi tr6, tr6, 1     (i = i + 1)
-        imem[8]  = 32'hFE732AE3; // 0x20: blt tr6, tr7, -12    (if i < 4 branch 0x14)
-        // Post-Loop Verification (4 iterations of +3 = +12; dual-rail P-bit pattern matches immediate 8):
-        imem[9]  = 32'h00800693; // 0x24: addi tr13, tr0, 8    (load expected dual-rail pattern into tr13)
+        imem[8]  = 32'hFE734AE3; // standard funct3=100 BLT
+        // Post-Loop Verification (4 iterations of +3 = +12, P=0b110 and N=0):
+        imem[9]  = 32'h00C00693; // expected positional value 12
         imem[10] = 32'h00D28663; // 0x28: beq tr5, tr13, +12   (if tr5 == tr13 branch 0x34 PASS)
         imem[11] = 32'hFFF00713; // 0x2C: addi tr14, tr0, -1   (FAIL flag)
         imem[12] = 32'h0080006F; // 0x30: jal tr0, +8          (jump 0x38 halt)

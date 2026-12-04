@@ -1,0 +1,59 @@
+name: Track 2 hardware
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y iverilog yosys verilator
+      - name: Verilator lint
+        run: |
+          verilator --lint-only --timing -Wall -Wno-DECLFILENAME --top-module tb_riscv_xbt_alu hw/riscv_xbt_extension.sv hw/tb_riscv_xbt_alu.sv
+          verilator --lint-only --timing -Wall -Wno-DECLFILENAME -Wno-UNUSED --top-module tb_trium_cpu_core hw/riscv_xbt_extension.sv hw/trium_cpu_core.sv hw/tb_trium_cpu_core.sv
+      - run: python tools/gen_xbt_decoder.py --check
+      - run: python -m unittest verification.track2.test_qualification
+      - name: C MMIO helper contract
+        run: |
+          mkdir -p build/track2
+          cc -std=c11 -Wall -Wextra -Werror -Iinclude verification/track2/test_mmio_driver.c -o build/track2/mmio-driver
+          build/track2/mmio-driver
+      - run: python tools/track2.py rtl --require-tools
+      - run: python tools/track2.py formal --require-tools
+      - name: LiteX gateware generation
+        run: |
+          python -m pip install -r requirements/hardware-litex.txt
+          python -X utf8 -m verification.litex.arty
+      - name: Original full ALU regression
+        run: |
+          iverilog -g2012 -s tb_riscv_xbt_alu -o build/track2/alu.vvp hw/riscv_xbt_extension.sv hw/tb_riscv_xbt_alu.sv
+          vvp build/track2/alu.vvp
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: track2-rtl
+          path: |
+            build/track2/qualification/
+            build/track2/litex/
+  synthesis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - run: python tools/track2.py synth --require-tools
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: track2-synthesis
+          path: build/track2/qualification/
