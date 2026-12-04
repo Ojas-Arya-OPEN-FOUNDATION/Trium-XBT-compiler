@@ -71,14 +71,15 @@ module xbt_kogge_stone_adder64 (
         .carry_n (c1_n)
     );
 
+    // Split stage arrays for older Verilator dependency analysis; the tree is acyclic.
     // Transfer function rails across 7 levels (0..6):
     // yp = F(+1), y0 = F(0), ym = F(-1)
-    logic [63:0] yp_p [0:6];
-    logic [63:0] yp_n [0:6];
-    logic [63:0] y0_p [0:6];
-    logic [63:0] y0_n [0:6];
-    logic [63:0] ym_p [0:6];
-    logic [63:0] ym_n [0:6];
+    logic [63:0] yp_p [0:6] /*verilator split_var*/;
+    logic [63:0] yp_n [0:6] /*verilator split_var*/;
+    logic [63:0] y0_p [0:6] /*verilator split_var*/;
+    logic [63:0] y0_n [0:6] /*verilator split_var*/;
+    logic [63:0] ym_p [0:6] /*verilator split_var*/;
+    logic [63:0] ym_n [0:6] /*verilator split_var*/;
 
     // Level 0 initialization
     assign yp_p[0] = (a_p | b_p) & ~(a_n | b_n);
@@ -153,9 +154,9 @@ module xbt_kogge_stone_adder64_v2 (
         .sum_p(d_p), .sum_n(d_n), .carry_p(c1_p), .carry_n(c1_n)
     );
 
-    logic [63:0] fm_p [0:5], fm_n [0:5];
-    logic [63:0] f0_p [0:5], f0_n [0:5];
-    logic [63:0] fp_p [0:5], fp_n [0:5];
+    logic [63:0] fm_p [0:5] /*verilator split_var*/, fm_n [0:5] /*verilator split_var*/;
+    logic [63:0] f0_p [0:5] /*verilator split_var*/, f0_n [0:5] /*verilator split_var*/;
+    logic [63:0] fp_p [0:5] /*verilator split_var*/, fp_n [0:5] /*verilator split_var*/;
     logic [63:0] s1_p, s1_n;
 
     // Fold cin into bit 0 of Stage 0
@@ -244,9 +245,9 @@ module xbt_brent_kung_adder64 (
     //   Layers 1..6 : Brent-Kung up-sweep reduction (63 compose nodes)
     //   Layers 7..11: Brent-Kung down-sweep distribution (57 compose nodes)
     //   Total       : 120 compose nodes vs. Kogge-Stone's 321 (-62.6%)
-    logic [63:0] fm_p [0:11], fm_n [0:11];
-    logic [63:0] f0_p [0:11], f0_n [0:11];
-    logic [63:0] fp_p [0:11], fp_n [0:11];
+    logic [63:0] fm_p [0:11] /*verilator split_var*/, fm_n [0:11] /*verilator split_var*/;
+    logic [63:0] f0_p [0:11] /*verilator split_var*/, f0_n [0:11] /*verilator split_var*/;
+    logic [63:0] fp_p [0:11] /*verilator split_var*/, fp_n [0:11] /*verilator split_var*/;
     logic [63:0] s1_p, s1_n;
 
     logic bit0_sp, bit0_sn, bit0_cp, bit0_cn;

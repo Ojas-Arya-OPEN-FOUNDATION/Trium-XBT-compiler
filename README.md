@@ -317,52 +317,68 @@ yosys -s hw/synth_xbt_abc.ys
 yosys -s hw/synth_xbt_fpga_xilinx.ys
 ```
 
-**Historical pre-change snapshot:** the three tables below describe earlier RTL
-and tool settings. They are retained for context and are **not current benchmark
-results**. The current CPU has a stricter instruction contract and additional
-correctness logic; old/new CPU cell counts do not compare equivalent behavior.
-Xilinx synthesis alone does not consume the XDC or establish 100 MHz closure.
+#### Current synthesis measurements
 
-#### 1. Historical CMOS-2 Standard-Cell Gate Counts (unminimized `-noabc` + `hw/cmos2_map.v`)
+Measured with **Yosys 0.71+185 (`0511be530`)** using `tools/track2.py synth`.
+CMOS-2 results use ABC minimization; cells include registers and depth is a
+combinational topological path, **not nanoseconds**. Xilinx xc7 results use
+`-noiopad`; LUT totals exclude carry, MUXF and memory primitives. These replace
+the historical tables, whose tool settings and RTL differed.
 
-| RTL Module | CMOS-2 Cell Count | Description |
+| Module | CMOS cells | Depth | LUTs | FFs | DSP48 | RAMB18/36 count |
+|---|---:|---:|---:|---:|---:|---:|
+| xbt_btha64 | 768 | 5 | 256 | 0 | 0 | 0 |
+| xbt_kogge_stone_adder64_v2 | 8695 | 30 | 3003 | 0 | 0 | 0 |
+| xbt_brent_kung_adder64 | 3656 | 44 | 1069 | 0 | 0 | 0 |
+| xbt_planar_dot64 | 2198 | 58 | 339 | 0 | 0 | 0 |
+| xbt_base243_decoder_arithmetic | 768 | 29 | 62 | 0 | 5 | 0 |
+| xbt_base243_decoder | 318 | 15 | 47 | 0 | 0 | 0 |
+| riscv_xbt_alu_ks | 19764 | 60 | 5324 | 0 | 0 | 0 |
+| riscv_xbt_alu_bk | 15117 | 60 | 3570 | 0 | 0 | 0 |
+| xbt_dot_stream | 2166 | 36 | 344 | 50 | 0 | 0 |
+| xbt_projection_engine | 127478 | 65 | 2333 | 794 | 0 | 3 |
+| trium_cpu_core | 64080 | 390 | 10705 | 5174 | 0 | 0 |
+| xbt_mmio | 24916 | 67 | 4757 | 1458 | 0 | 0 |
+
+#### Measured improvements and tradeoffs
+
+| Comparison within the same synthesis run | Result |
+| :--- | :--- |
+| LUT decoder versus retained arithmetic decoder | **62 → 47 LUTs (24.2% fewer); 5 → 0 DSP48s** |
+| Decoder CMOS-2 mapping | **768 → 318 cells (58.6% fewer); depth 29 → 15** |
+| Brent-Kung versus Kogge-Stone v2 adder | **3,003 → 1,069 LUTs (64.4% fewer)**; CMOS depth increases from 30 to 44 |
+| Brent-Kung versus Kogge-Stone complete ALU | **5,324 → 3,570 LUTs (32.9% fewer)**; both have CMOS depth 60 |
+| Packed projection engine, default 16 rows × 1,024 lanes capacity | **2,333 LUTs, 794 FFs, 3 RAMB18s, zero DSP48s** |
+
+The corrected CPU implements additional checks and has a long generic path
+(depth 390); these results do not establish a CPU speedup. Generic projection
+synthesis expands RAM into cells, so its CMOS count is not an ASIC SRAM estimate.
+
+#### RTL workload results
+
+| Test | Verified result | Measurement scope |
 | :--- | :--- | :--- |
-| `xbt_btha64` | **1,664 cells** | 64-trit Dual-Rail Balanced Ternary Half-Adder |
-| `xbt_kogge_stone_adder64` | **19,192 cells** | 64-trit 6-Stage Parallel-Prefix Adder (v1) |
-| `xbt_kogge_stone_adder64_v2` | **16,128 cells** | 64-trit Monotone Lattice Prefix Adder (v2, **16.0% smaller**) |
-| `xbt_brent_kung_adder64` | **5,526 cells** | 64-trit Area-Optimized Brent-Kung Prefix Adder (**65.7% smaller** than KS-v2) |
-| `xbt_planar_dot64` | **2,738 cells** | 64-trit Planar Dot Product & Hamming Accumulator |
-| `xbt_base243_decoder` | **2,033 cells** | 5-trit Base-243 Compressed Stream Decoder |
-| `riscv_xbt_alu` | **14,887 cells** (local) | Complete RISC-V Custom-0 (0x0B) Execution Unit |
+| Two-stage DOT64 stream | **200 results in 202 cycles**, one accepted input per cycle when unstalled | Includes pipeline fill; excludes host transfer |
+| Packed projection, 5 × 135 | **15 DOT64 blocks, 26 cycles** | RTL execution with testbench stalls; excludes preload |
+| Accumulation limit, 1 × 1,024 | **16 DOT64 blocks, 20 cycles** | RTL execution; excludes preload |
+| Autonomous UART test, 16 × 768 | **192 DOT64 blocks; two packets checked** | Pin-level simulation, not a physical board run |
+| CPU reference trace, no memory waits | **195 retired instructions in 222 cycles** | Directed program, not Dhrystone |
+| Same CPU trace with memory waits | **195 retired instructions in 581 cycles** | Directed wait-state test |
 
-#### 2. ABC CMOS-2 Synthesis & Logic Depth (`hw/synth_xbt_abc.ys`, `abc -g cmos2`)
+Verification includes **31 RTL testbenches**, the original **280 ALU checks**,
+and scoped formal proofs of BTHA identity/rail validity and decoder equivalence.
+Full reports and provenance: [measured evidence](docs/evidence/TRACK2_RESULTS.md)
+and [machine-readable results](docs/evidence/track2-results.json).
 
-Evaluates post-minimization standard-cell counts and longest topological path (`ltp`) gate depths:
+Routed FPGA frequency, physical-board throughput, power/energy savings and ASIC
+physical results remain **unmeasured**. The XDC's 100 MHz is a target, not timing
+closure. Run the reproducible checks with:
 
-| RTL Module | ABC Minimized CMOS-2 Gates | Logic Depth (`ltp`) | Architectural Characteristics |
-| :--- | ---: | ---: | :--- |
-| `xbt_btha64` | **768 gates** | **5 gates** | 0-ripple dual-rail half-adder, single logic stage |
-| `xbt_kogge_stone_adder64` (v1) | **13,150 gates** | **28 gates** | 6-stage Kogge-Stone prefix tree (321 prefix nodes) |
-| `xbt_kogge_stone_adder64_v2` (v2) | **9,405 gates** | **28 gates** | Monotone lattice semigroup reduction (−28.5% gates vs v1) |
-| `xbt_brent_kung_adder64` | **4,051 gates** | **45 gates** | Area-optimized 120 prefix nodes (**−56.9% gates** vs KS-v2, **−69.2%** vs KS-v1) |
-| `xbt_planar_dot64` | **2,197 gates** | **58 gates** | 64-trit bit-sliced planar dot product |
-| `xbt_base243_decoder` | **726 gates** | **30 gates** | Division-free reciprocal 5-trit base-243 unpacker |
-| `riscv_xbt_alu (Kogge-Stone)` | **19,776 gates** | **59 gates** | Maximum-frequency execution unit, 6-level parallel sign tree (`USE_BRENT_KUNG = 0`) |
-| `riscv_xbt_alu (Brent-Kung)` | **15,182 gates** | **59 gates** | Area-optimized execution unit (**−23.2% ALU size savings**, **−56.0% logic depth reduction** from 134 to 59 gates via 6-level binary sign tree, `USE_BRENT_KUNG = 1`) |
-
-#### 3. Xilinx 7-Series FPGA (Artix-7 xc7 / Arty A7-100T) Utilization (`hw/synth_xbt_fpga_xilinx.ys`)
-
-Synthesized with Yosys `synth_xilinx -family xc7` and mapped directly to 6-input LUTs and D-flip-flops (timing/pinout constraints defined in `hw/arty_a7_100mhz.xdc`):
-
-| RTL Module | 7-Series LUTs | Flip-Flops (FFs) | Total Primitives | FPGA Resource Profile |
-| :--- | ---: | ---: | ---: | :--- |
-| `xbt_btha64` | **256 LUTs** | 0 | 768 cells | 128 LUT2 + 128 LUT4 (pure combinational half-adder) |
-| `xbt_kogge_stone_adder64_v2` | **3,183 LUTs** | 0 | 3,571 cells | 630 LUT2 + 486 LUT3 + 875 LUT4 + 744 LUT5 + 448 LUT6 |
-| `xbt_brent_kung_adder64` | **1,121 LUTs** | 0 | 1,509 cells | **64.8% fewer LUTs** than KS-v2 (278 LUT2 + 68 LUT3 + 427 LUT4 + 208 LUT5 + 140 LUT6) |
-| `xbt_planar_dot64` | **339 LUTs** | 0 | 662 cells | 23 LUT2 + 18 LUT3 + 142 LUT4 + 68 LUT5 + 88 LUT6 + 2 CARRY4 + 1 MUXF7 |
-| `xbt_base243_decoder` | **62 LUTs** | 0 | 212 cells | 32 LUT2 + 14 LUT3 + 9 LUT4 + 5 LUT5 + 2 LUT6 + 8 CARRY4 + 5 DSP48E1 |
-| `riscv_xbt_alu (Brent-Kung)` | **4,929 LUTs** | 0 | 5,873 cells | Area-optimized execution unit (**−12.3% LUTs**, 705 LUT2 + 837 LUT3 + 1190 LUT4 + 1258 LUT5 + 939 LUT6) |
-| `trium_cpu_core` | **9,061 LUTs** | **5,119 FFs** | 14,859 cells | Complete 5-stage core with 32x128 register file, branch & forwarding units, 90 CARRY4 |
+```bash
+python tools/track2.py rtl --require-tools
+python tools/track2.py formal --require-tools
+python tools/track2.py synth --require-tools
+```
 
 *Note: When `verilator`, `iverilog`, or `yosys` are absent on a machine, `tools/run_hardware_benchmarks.py` records those stages explicitly as `skipped` (`tool_not_installed`) rather than substituting analytical estimates. Pass `--require-eda` in CI to enforce EDA availability.*
 
