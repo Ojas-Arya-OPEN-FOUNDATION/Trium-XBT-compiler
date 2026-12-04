@@ -99,7 +99,7 @@ module trium_branch_unit (
 
     // Six levels choose the highest differing trit, replacing a 64-lane
     // priority chain. 00=equal, 01=greater, 10=less.
-    wire [1:0] compare_tree[1:127];
+    wire [1:0] compare_tree[1:127] /*verilator split_var*/;
     genvar lane,node;
     generate for(lane=0;lane<64;lane=lane+1) begin: compare_leaf
         assign compare_tree[64+lane]=(op_a_p[lane]==op_b_p[lane] && op_a_n[lane]==op_b_n[lane])?2'b00:
